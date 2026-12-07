@@ -87,7 +87,6 @@ public enum DodgeSystem {
             let timeFactor = 1.0 - MathUtil.clamp(timeToClosest / config.lookaheadTime, 0.0, 1.0)
             let distFactor = 1.0 - MathUtil.clamp(closestDist / Swift.max(1e-6, combinedRadius), 0.0, 1.0)
 
-            // Urgencia responsiva e suave para dar esquiva eficaz sem parecer tranco mecanico
             let rawUrgency = Swift.max(timeFactor * 0.9 + distFactor * 0.35, Swift.max(timeFactor, distFactor))
             let clampedRaw = MathUtil.clamp(rawUrgency, 0.0, 1.0)
             let urgency = clampedRaw * clampedRaw * (3.0 - 2.0 * clampedRaw)
@@ -96,8 +95,8 @@ public enum DodgeSystem {
             let perp = threatDir.perpendicular
             let sideSign: Double = perp.dot(dirToPlayer) >= 0 ? 1.0 : -1.0
 
-            // Movimentacao lateral rapida e fluida com leve afastamento da trajetoria
-            let lateralDir = (perp * sideSign * 0.92 + dirToPlayer * 0.28).normalized()
+            // Direcao lateral progressiva e fluida para evitar virada brusca
+            let lateralDir = (perp * sideSign * 0.90 + dirToPlayer * 0.32).normalized()
             guard lateralDir.isFinite, lateralDir != .zero else { continue }
 
             let weight = Swift.max(0.15, urgency * urgency)
@@ -107,7 +106,7 @@ public enum DodgeSystem {
             }
         }
 
-        guard maxUrgency > 0.01, avoidSum.length > 1e-9 else {
+        guard maxUrgency > 0.02, avoidSum.length > 1e-9 else {
             return DodgeDecision(isDodging: false, moveDirection: manualUnit, urgency: 0)
         }
 
@@ -116,10 +115,10 @@ public enum DodgeSystem {
             return DodgeDecision(isDodging: false, moveDirection: manualUnit, urgency: 0)
         }
 
-        // Mistura rapida quando o perigo e real, preservando fluidez com input manual
-        let effectiveUrgency = MathUtil.clamp(Swift.max(maxUrgency, 0.45), 0.0, 1.0)
-        let movementFactor = (manualUnit == .zero) ? 1.0 : (0.70 + 0.30 * effectiveUrgency)
-        let blend = MathUtil.clamp(config.dodgeStrength * effectiveUrgency * movementFactor, 0.0, 0.95)
+        // Mistura gradual: quando o jogador ja move, preserva parte do controle para o desvio parecer natural
+        let effectiveUrgency = MathUtil.clamp(Swift.max(maxUrgency, 0.42), 0.0, 1.0)
+        let movementFactor = (manualUnit == .zero) ? 1.0 : (0.68 + 0.32 * effectiveUrgency)
+        let blend = MathUtil.clamp(config.dodgeStrength * effectiveUrgency * movementFactor, 0.0, 0.92)
         let finalDir = manualUnit == .zero ? dodgeUnit : manualUnit.lerp(to: dodgeUnit, t: blend).normalized()
 
         return DodgeDecision(isDodging: true, moveDirection: finalDir.isFinite ? finalDir : dodgeUnit, urgency: maxUrgency)

@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 public struct ModSettings: Equatable, Hashable, Codable, Sendable {
     public var aimAssistEnabled: Bool
@@ -69,32 +69,70 @@ public struct CombatModEngine: Sendable {
     }
 
     public mutating func step(input: CombatTickInput) -> CombatTickOutput {
+        let safePlayerPos = input.playerPosition.isFinite ? input.playerPosition : .zero
+        let safePlayerRadius = (input.playerRadius.isFinite && input.playerRadius > 0) ? input.playerRadius : 0
+        let safeManualMove = input.manualMoveInput.isFinite ? input.manualMoveInput : .zero
+        let safeManualAim = input.manualAimDirection.isFinite ? input.manualAimDirection : .zero
+        let manualMoveUnit = safeManualMove.normalized()
+
         let dodge: DodgeDecision
         if settings.autoDodgeEnabled {
-            dodge = DodgeSystem.evaluate(
-                playerPosition: input.playerPosition,
-                playerRadius: input.playerRadius,
-                manualInput: input.manualMoveInput,
+            let evaluated = DodgeSystem.evaluate(
+                playerPosition: safePlayerPos,
+                playerRadius: safePlayerRadius,
+                manualInput: safeManualMove,
                 threats: input.threats,
                 config: settings.dodgeConfig
             )
+
+            // Pequeno respiro orgânico apenas quando a urgência é baixa para evitar padrão frame-a-frame rígido
+            if evaluated.isDodging, evaluated.urgency < 0.35 {
+                let roll = Double.random(in: 0.0...1.0, using: &rng)
+                if roll < 0.14 {
+                    let relaxedDir = (manualMoveUnit == .zero)
+                        ? evaluated.moveDirection
+                        : manualMoveUnit.lerp(to: evaluated.moveDirection, t: 0.35).normalized()
+                    dodge = DodgeDecision(
+                        isDodging: true,
+                        moveDirection: relaxedDir.isFinite ? relaxedDir : evaluated.moveDirection,
+                        urgency: evaluated.urgency
+                    )
+                } else {
+                    dodge = evaluated
+                }
+            } else {
+                dodge = evaluated
+            }
         } else {
-            dodge = DodgeDecision(isDodging: false, moveDirection: input.manualMoveInput.normalized(), urgency: 0)
+            dodge = DodgeDecision(isDodging: false, moveDirection: manualMoveUnit, urgency: 0)
         }
 
         let aim: AimSolution?
-        if settings.aimAssistEnabled {
-            aim = AimSystem.assistedAim(
+        if settings.aimAssistEnabled, safeManualAim != .zero {
+            let rawAim = AimSystem.assistedAim(
                 projectile: input.projectile,
-                manualDirection: input.manualAimDirection,
+                manualDirection: safeManualAim,
                 targets: input.targets,
                 config: settings.aimConfig,
                 rng: &rng
             )
+
+            // Respiro sutil ocasional para não parecer assistência colada em 100% dos ticks
+            if let solution = rawAim {
+                let roll = Double.random(in: 0.0...1.0, using: &rng)
+                if roll < 0.08 {
+                    aim = nil
+                } else {
+                    aim = solution
+                }
+            } else {
+                aim = nil
+            }
         } else {
             aim = nil
         }
 
-        return CombatTickOutput(moveDirection: dodge.moveDirection, dodgeDecision: dodge, aimSolution: aim)
+        let safeMoveDir = dodge.moveDirection.isFinite ? dodge.moveDirection : manualMoveUnit
+        return CombatTickOutput(moveDirection: safeMoveDir, dodgeDecision: dodge, aimSolution: aim)
     }
 }

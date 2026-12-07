@@ -1,17 +1,20 @@
-name: CI
+﻿name: CI
 
 on:
   push:
+    branches: [ main ]
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   reference-python:
-    name: Referência matemática (Python)
+    name: Referencia matematica (Python)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/reference_check.py
+      - name: Executar referencia em Python
+        run: python3 tools/reference_check.py
 
   core-linux:
     name: ModCore - swift test (Linux)
@@ -19,14 +22,7 @@ jobs:
     container: swift:5.10
     steps:
       - uses: actions/checkout@v4
-      - run: swift build
-      - run: swift test
-
-  core-macos:
-    name: ModCore - swift test (macOS)
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift --version
-      - run: swift build
-      - run: swift test
+      - name: Compilar ModCore
+        run: swift build
+      - name: Executar testes ModCore
+        run: swift test

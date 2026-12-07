@@ -38,7 +38,7 @@ public struct SimulationRunner: Sendable {
         playerRadius: Double = 15,
         manualMoveInput: Vec2 = .zero,
         manualAimDirection: Vec2 = Vec2(1, 0),
-        projectile: ProjectileSpec = ProjectileSpec(position: Vec2(1000, 1000), velocity: .zero),
+        projectile: ProjectileSpec = ProjectileSpec(origin: Vec2(1000, 1000), speed: 0, maxRange: nil),
         targets: [AimTarget] = [],
         threats: [DodgeThreat] = []
     ) -> SimulationSummary {

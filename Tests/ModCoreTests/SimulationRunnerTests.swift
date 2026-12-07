@@ -45,4 +45,41 @@ final class SimulationRunnerTests: XCTestCase {
         XCTAssertEqual(summary.dodgeStepsCount, 0)
         XCTAssertEqual(summary.aimStepsCount, 0)
     }
+
+    func testRunnerTriggersDodgeAndAimWhenThreatAndTargetAreInRange() {
+        let engine = CombatModEngine(seed: 7)
+        var runner = SimulationRunner(engine: engine)
+        var menu = ModMenuState()
+        ModPresets.apply(preset: .testing, to: &menu)
+
+        let threat = DodgeThreat(
+            position: Vec2(35, 0),
+            velocity: Vec2(-220, 0),
+            radius: 12
+        )
+        let target = AimTarget(
+            position: Vec2(90, 8),
+            velocity: Vec2(0, 0),
+            radius: 14
+        )
+
+        let summary = runner.run(
+            steps: 5,
+            deltaTime: 0.016,
+            menuState: menu,
+            initialPlayerPosition: Vec2(0, 0),
+            playerSpeed: 120,
+            playerRadius: 15,
+            manualMoveInput: .zero,
+            manualAimDirection: Vec2(1, 0),
+            projectile: ProjectileSpec(origin: Vec2(0, 0), speed: 400, maxRange: 500),
+            targets: [target],
+            threats: [threat]
+        )
+
+        XCTAssertEqual(summary.stepsExecuted, 5)
+        XCTAssertGreaterThan(summary.dodgeStepsCount, 0)
+        XCTAssertGreaterThan(summary.aimStepsCount, 0)
+        XCTAssertNotEqual(summary.finalPlayerPosition, Vec2(0, 0))
+    }
 }

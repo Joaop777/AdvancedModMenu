@@ -78,7 +78,7 @@ public enum AimSystem {
 
         guard let chosen = bestSolution else { return nil }
         let angleDelta = MathUtil.wrapAngle(chosen.angle - manualUnit.angle)
-        let jitter = config.humanJitterRadians > 0 ? rng.nextDouble(in: -config.humanJitterRadians...config.humanJitterRadians) : 0.0
+        let jitter = config.humanJitterRadians > 0 ? Double.random(in: -config.humanJitterRadians...config.humanJitterRadians, using: &rng) : 0.0
         let finalAngle = MathUtil.wrapAngle(manualUnit.angle + angleDelta * config.strength + jitter)
         let finalDir = Vec2.fromAngle(finalAngle)
         let dist = (chosen.aimPoint - projectile.origin).length

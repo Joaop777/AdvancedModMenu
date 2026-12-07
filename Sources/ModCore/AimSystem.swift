@@ -7,15 +7,20 @@ public struct AimAssistConfig: Equatable, Hashable, Codable, Sendable {
     public var maxTurnRadians: Double
 
     public init(
-        strength: Double = 0.65,
+        strength: Double = 0.62,
         fovRadians: Double = .pi / 3,
-        humanJitterRadians: Double = 0.03,
+        humanJitterRadians: Double = 0.025,
         maxTurnRadians: Double = 0.14
     ) {
-        self.strength = MathUtil.clamp(strength, 0.0, 1.0)
-        self.fovRadians = Swift.max(0.0, fovRadians)
-        self.humanJitterRadians = Swift.max(0.0, humanJitterRadians)
-        self.maxTurnRadians = Swift.max(0.001, maxTurnRadians)
+        let safeStrength = strength.isFinite ? strength : 0.0
+        let safeFov = fovRadians.isFinite ? fovRadians : 0.0
+        let safeJitter = humanJitterRadians.isFinite ? humanJitterRadians : 0.0
+        let safeMaxTurn = maxTurnRadians.isFinite ? maxTurnRadians : 0.08
+
+        self.strength = MathUtil.clamp(safeStrength, 0.0, 1.0)
+        self.fovRadians = Swift.max(0.0, safeFov)
+        self.humanJitterRadians = Swift.max(0.0, safeJitter)
+        self.maxTurnRadians = MathUtil.clamp(safeMaxTurn, 0.001, 1.0)
     }
 }
 
@@ -24,11 +29,12 @@ public enum AimSystem {
         guard origin.isFinite, target.position.isFinite else { return nil }
         let delta = target.position - origin
         let dist = delta.length
-        guard dist > 1e-12 else { return nil }
+        guard dist.isFinite, dist > 1e-12 else { return nil }
         if let maxRange {
             guard maxRange.isFinite, maxRange > 0, dist <= maxRange else { return nil }
         }
         let dir = delta / dist
+        guard dir.isFinite else { return nil }
         return AimSolution(aimPoint: target.position, direction: dir, angle: dir.angle, timeToImpact: nil)
     }
 
@@ -46,17 +52,19 @@ public enum AimSystem {
         let a = v.dot(v) - s * s
         let b = 2.0 * r0.dot(v)
         let c = r0.dot(r0)
-        guard let t = MathUtil.smallestPositiveRoot(a: a, b: b, c: c) else {
+        guard let t = MathUtil.smallestPositiveRoot(a: a, b: b, c: c), t.isFinite, t > 0 else {
             return nil
         }
         let aimPoint = target.predictedPosition(after: t)
+        guard aimPoint.isFinite else { return nil }
         let delta = aimPoint - projectile.origin
         let dist = delta.length
-        guard dist > 1e-12 else { return nil }
+        guard dist.isFinite, dist > 1e-12 else { return nil }
         if let maxRange = projectile.maxRange, dist > maxRange {
             return nil
         }
         let dir = delta / dist
+        guard dir.isFinite else { return nil }
         return AimSolution(aimPoint: aimPoint, direction: dir, angle: dir.angle, timeToImpact: t)
     }
 
@@ -67,8 +75,9 @@ public enum AimSystem {
         config: AimAssistConfig = AimAssistConfig(),
         rng: inout SeededGenerator
     ) -> AimSolution? {
+        guard manualDirection.isFinite, projectile.origin.isFinite else { return nil }
         let manualUnit = manualDirection.normalized()
-        guard manualUnit != .zero, config.strength > 0 else { return nil }
+        guard manualUnit != .zero, manualUnit.isFinite, config.strength > 0 else { return nil }
 
         var bestSolution: AimSolution?
         var bestAngleDiff = Double.infinity
@@ -76,7 +85,7 @@ public enum AimSystem {
         for target in targets {
             guard let exact = interceptAim(projectile: projectile, target: target) else { continue }
             let angleDiff = abs(MathUtil.wrapAngle(exact.angle - manualUnit.angle))
-            guard angleDiff <= config.fovRadians * 0.5 else { continue }
+            guard angleDiff.isFinite, angleDiff <= config.fovRadians * 0.5 else { continue }
             if angleDiff < bestAngleDiff {
                 bestAngleDiff = angleDiff
                 bestSolution = exact
@@ -85,11 +94,15 @@ public enum AimSystem {
 
         guard let chosen = bestSolution else { return nil }
         let angleDelta = MathUtil.wrapAngle(chosen.angle - manualUnit.angle)
+        guard angleDelta.isFinite else { return nil }
 
-        let proximityScale = MathUtil.clamp(abs(angleDelta) / 0.25, 0.35, 1.0)
-        let desiredStep = angleDelta * config.strength * proximityScale
+        // Mantem o auxilio na faixa util (~55% a 70% de ganho efetivo) sem virar aimbot 100% cravado
+        let bandScale = MathUtil.clamp(0.55 + 0.15 * MathUtil.clamp(abs(angleDelta) / 0.30, 0.0, 1.0), 0.50, 0.70)
+        let effectiveStrength = config.strength * bandScale
+        let desiredStep = angleDelta * effectiveStrength
         let clampedStep = MathUtil.clamp(desiredStep, -config.maxTurnRadians, config.maxTurnRadians)
 
+        // Micro-variacao natural concentrada perto de zero
         let jitter: Double
         if config.humanJitterRadians > 0 {
             let r1 = Double.random(in: -config.humanJitterRadians...config.humanJitterRadians, using: &rng)
@@ -101,8 +114,11 @@ public enum AimSystem {
 
         let finalAngle = MathUtil.wrapAngle(manualUnit.angle + clampedStep + jitter)
         let finalDir = Vec2.fromAngle(finalAngle)
+        guard finalDir.isFinite else { return nil }
+
         let dist = (chosen.aimPoint - projectile.origin).length
-        let finalPoint = projectile.origin + finalDir * dist
+        let safeDist = (dist.isFinite && dist > 1e-6) ? dist : 1.0
+        let finalPoint = projectile.origin + finalDir * safeDist
         return AimSolution(aimPoint: finalPoint, direction: finalDir, angle: finalAngle, timeToImpact: chosen.timeToImpact)
     }
 }

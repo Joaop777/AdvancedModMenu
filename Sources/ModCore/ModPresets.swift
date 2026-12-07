@@ -13,15 +13,15 @@ public enum ModPresets {
                 aimAssistEnabled: true,
                 autoDodgeEnabled: true,
                 aimConfig: AimAssistConfig(
-                    strength: 0.35,
-                    fovRadians: .pi / 6,
-                    humanJitterRadians: 0.035,
-                    maxTurnRadians: 0.06
+                    strength: 0.62,
+                    fovRadians: .pi / 4.5,
+                    humanJitterRadians: 0.022,
+                    maxTurnRadians: 0.11
                 ),
                 dodgeConfig: DodgeConfig(
-                    dangerRadius: 95,
-                    lookaheadTime: 0.40,
-                    dodgeStrength: 0.75,
+                    dangerRadius: 120,
+                    lookaheadTime: 0.52,
+                    dodgeStrength: 0.88,
                     arenaHalfSize: nil
                 )
             )

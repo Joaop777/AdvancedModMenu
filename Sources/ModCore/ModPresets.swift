@@ -15,7 +15,6 @@ public enum ModPresets {
                 aimConfig: AimAssistConfig(
                     strength: 0.35,
                     fovRadians: .pi / 6,
-                    maxPredictionTime: 1.0,
                     humanJitterRadians: 0.035
                 ),
                 dodgeConfig: DodgeConfig(
@@ -32,7 +31,6 @@ public enum ModPresets {
                 aimConfig: AimAssistConfig(
                     strength: 0.85,
                     fovRadians: .pi / 2,
-                    maxPredictionTime: 1.5,
                     humanJitterRadians: 0.005
                 ),
                 dodgeConfig: DodgeConfig(

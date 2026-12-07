@@ -3,17 +3,20 @@
 public struct SimulationSummary: Equatable, Sendable {
     public let stepsExecuted: Int
     public let finalPlayerPosition: Vec2
+    public let finalMoveDirection: Vec2
     public let dodgeStepsCount: Int
     public let aimStepsCount: Int
 
     public init(
         stepsExecuted: Int,
         finalPlayerPosition: Vec2,
+        finalMoveDirection: Vec2,
         dodgeStepsCount: Int,
         aimStepsCount: Int
     ) {
         self.stepsExecuted = stepsExecuted
         self.finalPlayerPosition = finalPlayerPosition
+        self.finalMoveDirection = finalMoveDirection
         self.dodgeStepsCount = dodgeStepsCount
         self.aimStepsCount = aimStepsCount
     }
@@ -30,16 +33,24 @@ public struct SimulationRunner: Sendable {
         steps: Int,
         deltaTime: Double,
         menuState: ModMenuState,
+        initialPlayerPosition: Vec2 = .zero,
+        playerSpeed: Double = 100,
+        playerRadius: Double = 15,
         manualMoveInput: Vec2 = .zero,
-        projectiles: [Projectile] = [],
+        manualAimDirection: Vec2 = Vec2(1, 0),
+        projectile: ProjectileSpec = ProjectileSpec(position: Vec2(1000, 1000), velocity: .zero, radius: 0),
         targets: [AimTarget] = [],
-        aimOrigin: Vec2 = .zero,
-        currentAimDirection: Vec2 = Vec2(1, 0)
+        threats: [DodgeThreat] = []
     ) -> SimulationSummary {
+        engine.settings = menuState.settings
+        var currentPosition = initialPlayerPosition
+        var lastMoveDirection = manualMoveInput.normalized()
+
         guard steps > 0 else {
             return SimulationSummary(
                 stepsExecuted: 0,
-                finalPlayerPosition: engine.playerPosition,
+                finalPlayerPosition: currentPosition,
+                finalMoveDirection: lastMoveDirection,
                 dodgeStepsCount: 0,
                 aimStepsCount: 0
             )
@@ -49,26 +60,30 @@ public struct SimulationRunner: Sendable {
         var aimCount = 0
 
         for _ in 0..<steps {
-            let result = engine.step(
-                deltaTime: deltaTime,
+            let input = CombatTickInput(
+                playerPosition: currentPosition,
+                playerRadius: playerRadius,
                 manualMoveInput: manualMoveInput,
-                projectiles: projectiles,
+                manualAimDirection: manualAimDirection,
+                projectile: projectile,
                 targets: targets,
-                aimOrigin: aimOrigin,
-                currentAimDirection: currentAimDirection,
-                settings: menuState.settings
+                threats: threats
             )
-            if result.dodgeApplied {
+            let output = engine.step(input: input)
+            lastMoveDirection = output.moveDirection
+            currentPosition = currentPosition + output.moveDirection * (playerSpeed * deltaTime)
+            if output.dodgeDecision.isDodging {
                 dodgeCount += 1
             }
-            if result.aimApplied {
+            if output.aimSolution != nil {
                 aimCount += 1
             }
         }
 
         return SimulationSummary(
             stepsExecuted: steps,
-            finalPlayerPosition: engine.playerPosition,
+            finalPlayerPosition: currentPosition,
+            finalMoveDirection: lastMoveDirection,
             dodgeStepsCount: dodgeCount,
             aimStepsCount: aimCount
         )

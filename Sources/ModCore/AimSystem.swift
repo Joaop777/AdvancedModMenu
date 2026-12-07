@@ -1,14 +1,21 @@
-﻿import Foundation
+import Foundation
 
 public struct AimAssistConfig: Equatable, Hashable, Codable, Sendable {
     public var strength: Double
     public var fovRadians: Double
     public var humanJitterRadians: Double
+    public var maxTurnRadians: Double
 
-    public init(strength: Double = 0.65, fovRadians: Double = .pi / 3, humanJitterRadians: Double = 0.03) {
+    public init(
+        strength: Double = 0.65,
+        fovRadians: Double = .pi / 3,
+        humanJitterRadians: Double = 0.03,
+        maxTurnRadians: Double = 0.14
+    ) {
         self.strength = MathUtil.clamp(strength, 0.0, 1.0)
         self.fovRadians = Swift.max(0.0, fovRadians)
         self.humanJitterRadians = Swift.max(0.0, humanJitterRadians)
+        self.maxTurnRadians = Swift.max(0.001, maxTurnRadians)
     }
 }
 
@@ -78,8 +85,21 @@ public enum AimSystem {
 
         guard let chosen = bestSolution else { return nil }
         let angleDelta = MathUtil.wrapAngle(chosen.angle - manualUnit.angle)
-        let jitter = config.humanJitterRadians > 0 ? Double.random(in: -config.humanJitterRadians...config.humanJitterRadians, using: &rng) : 0.0
-        let finalAngle = MathUtil.wrapAngle(manualUnit.angle + angleDelta * config.strength + jitter)
+
+        let proximityScale = MathUtil.clamp(abs(angleDelta) / 0.25, 0.35, 1.0)
+        let desiredStep = angleDelta * config.strength * proximityScale
+        let clampedStep = MathUtil.clamp(desiredStep, -config.maxTurnRadians, config.maxTurnRadians)
+
+        let jitter: Double
+        if config.humanJitterRadians > 0 {
+            let r1 = Double.random(in: -config.humanJitterRadians...config.humanJitterRadians, using: &rng)
+            let r2 = Double.random(in: -config.humanJitterRadians...config.humanJitterRadians, using: &rng)
+            jitter = (r1 + r2) * 0.5
+        } else {
+            jitter = 0.0
+        }
+
+        let finalAngle = MathUtil.wrapAngle(manualUnit.angle + clampedStep + jitter)
         let finalDir = Vec2.fromAngle(finalAngle)
         let dist = (chosen.aimPoint - projectile.origin).length
         let finalPoint = projectile.origin + finalDir * dist

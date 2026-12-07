@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 
 public enum ModPresetKind: String, CaseIterable, Codable, Sendable {
     case subtleHumanized
@@ -15,7 +15,8 @@ public enum ModPresets {
                 aimConfig: AimAssistConfig(
                     strength: 0.35,
                     fovRadians: .pi / 6,
-                    humanJitterRadians: 0.035
+                    humanJitterRadians: 0.035,
+                    maxTurnRadians: 0.06
                 ),
                 dodgeConfig: DodgeConfig(
                     dangerRadius: 95,
@@ -31,7 +32,8 @@ public enum ModPresets {
                 aimConfig: AimAssistConfig(
                     strength: 0.85,
                     fovRadians: .pi / 2,
-                    humanJitterRadians: 0.005
+                    humanJitterRadians: 0.005,
+                    maxTurnRadians: 0.40
                 ),
                 dodgeConfig: DodgeConfig(
                     dangerRadius: 130,
